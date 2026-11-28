@@ -10,7 +10,7 @@ test-results/
 .DS_Store
 *.log
 
-data/
+/data/
 .cloud-attachments/
 .freebuff/
 .openbrands-browser/
