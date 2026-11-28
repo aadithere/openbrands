@@ -17,6 +17,7 @@ const REQUIRED: Partial<Record<IntegrationProvider, string[]>> = {
   gemini: ['apiKey'],
   openrouter: ['apiKey'],
   nvidia: ['apiKey'],
+  notion: ['token'],
   apollo: ['apiKey'],
   meta: ['accessToken'],
   instagram: ['accessToken', 'igUserId'],
@@ -34,6 +35,7 @@ const LABEL: Record<IntegrationProvider, string> = {
   nvidia: 'NVIDIA NIM',
   claude_code: 'Claude Code (local CLI)',
   codex: 'Codex CLI (local)',
+  notion: 'Notion',
   ollama: 'Ollama (local)',
   apollo: 'Apollo.io',
   meta: 'Meta Graph API',
@@ -131,6 +133,19 @@ export async function checkIntegration(workspaceId: string, provider: Integratio
       state: response.ok ? 'connected_verified' : 'error',
       message: response.ok ? 'Local Ollama endpoint responded. Model availability is listed separately.' : describeHttpFailure(response, 'Ollama'),
       scopes: [],
+    };
+  } else if (provider === 'notion') {
+    const response = await httpJson<{ name?: string; type?: string }>('https://api.notion.com/v1/users/me', {
+      headers: { authorization: `Bearer ${credentials.token}`, 'notion-version': '2022-06-28' },
+    });
+    result = {
+      provider,
+      state: response.ok ? 'connected_verified' : 'error',
+      message: response.ok
+        ? 'Notion integration verified. Open the page in Notion → ••• → Connections and share it with this integration before importing.'
+        : describeHttpFailure(response, 'Notion'),
+      accountLabel: response.data?.name,
+      scopes: ['read_content'],
     };
   } else if (provider === 'openrouter') {
     const response = await httpJson('https://openrouter.ai/api/v1/key', {

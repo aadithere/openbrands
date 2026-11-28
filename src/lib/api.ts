@@ -298,6 +298,11 @@ export const api = {
   checkIntegration: (id: string, provider: string) =>
     post<{ integration: { state: string; message: string } }>(`/workspaces/${id}/integrations/${provider}/check`),
   disconnectIntegration: (id: string, provider: string) => del<{ ok: boolean }>(`/workspaces/${id}/integrations/${provider}`),
+  importNotionPage: (id: string, page: string) =>
+    post<{ import: { artifactId: string; name: string; markdown: string; url: string } }>(
+      `/workspaces/${id}/integrations/notion/import`,
+      { page },
+    ),
   scanLocalRuntimes: (id: string) =>
     post<{ scan: { connected: boolean; checkedAt: string; ollama: { reachable: boolean; baseUrl: string; models: string[]; message: string } } }>(
       `/workspaces/${id}/integrations/local/scan`,

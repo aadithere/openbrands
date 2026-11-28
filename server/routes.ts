@@ -17,6 +17,7 @@ import { executeApproval } from './actions/executor.js';
 import { agentRegistry, getAgentDefinition } from './agents/registry.js';
 import { checkIntegration } from './integrations/health.js';
 import { connectLocalRuntimes } from './integrations/autodetect.js';
+import { importNotionPage } from './integrations/notion.js';
 import {
   disconnectIntegration,
   integrationRows,
@@ -406,6 +407,7 @@ api.get('/workspaces/:workspaceId/integrations', (req, res) => {
     'nvidia',
     'claude_code',
     'codex',
+    'notion',
     'apollo',
     'meta',
     'instagram',
@@ -448,6 +450,21 @@ api.post('/workspaces/:workspaceId/models/test', async (req, res) => {
   });
   audit(workspaceId, { type: 'user', id: user.id }, 'model.test_call', 'model', result.provider, { model: result.model });
   res.json({ result });
+});
+
+api.post('/workspaces/:workspaceId/integrations/notion/import', async (req, res) => {
+  const { user, workspaceId } = ws(req, 'admin');
+  const credentials = workspaceCredentials(workspaceId, 'notion');
+  if (!credentials?.token) {
+    throw new HttpError(412, 'Connect Notion first: save an integration token in Integrations.', 'notion_not_connected');
+  }
+  const target = typeof req.body?.page === 'string' ? req.body.page : '';
+  if (!target.trim()) {
+    throw new HttpError(400, 'Give a Notion page URL or id to import.', 'missing_notion_page');
+  }
+  const imported = await importNotionPage({ workspaceId, token: credentials.token, target });
+  audit(workspaceId, { type: 'user', id: user.id }, 'notion.page_imported', 'artifact', imported.artifactId, { url: imported.url });
+  res.status(201).json({ import: imported });
 });
 
 api.post('/workspaces/:workspaceId/integrations/local/scan', async (req, res) => {

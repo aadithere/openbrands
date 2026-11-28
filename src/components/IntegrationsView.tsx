@@ -16,6 +16,7 @@ const PROVIDERS: Array<{ id: string; label: string; fields: Array<{ key: string;
   { id: 'ollama', label: 'Ollama (local)', fields: [{ key: 'baseUrl', label: 'Base URL', placeholder: 'http://127.0.0.1:11434' }], note: 'Runs on your machine; no API cost. Connected automatically when the daemon answers.' },
   { id: 'openrouter', label: 'OpenRouter', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'One key for many hosted models, including free ones. Usage is billed by OpenRouter.' },
   { id: 'nvidia', label: 'NVIDIA NIM', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'build.nvidia.com endpoint. Free credits first, then your NVIDIA account is billed.' },
+  { id: 'notion', label: 'Notion', fields: [{ key: 'token', label: 'Integration token', secret: true }], note: 'Imports documents as Markdown. Create an internal integration at notion.so/my-integrations, share the page with it, then paste the token here.' },
   { id: 'claude_code', label: 'Claude Code', fields: [], note: 'Uses the Claude Code CLI already installed and signed in on this machine. Runs headless inside a sandbox.' },
   { id: 'codex', label: 'Codex CLI', fields: [], note: 'Uses the Codex CLI already installed on this machine. Runs headless inside a sandbox.' },
   { id: 'apollo', label: 'Apollo.io', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'Official API only. Search depends on your plan and credits.' },
@@ -36,7 +37,24 @@ export function IntegrationsView({ data, workspaceId, reload, notify }: Props) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [notionPage, setNotionPage] = useState('');
   const [messages, setMessages] = useState<Record<string, string>>({});
+
+  async function importNotionPage() {
+    if (!notionPage.trim()) return;
+    setBusy('notion');
+    try {
+      const result = await api.importNotionPage(workspaceId, notionPage.trim());
+      setMessages((current) => ({ ...current, notion: `Imported “${result.import.name}” as a Markdown artifact.` }));
+      setNotionPage('');
+      notify(`Notion page imported: ${result.import.name}`);
+      await reload();
+    } catch (error) {
+      notify((error as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function scanLocal() {
     setScanning(true);
@@ -143,6 +161,19 @@ export function IntegrationsView({ data, workspaceId, reload, notify }: Props) {
               {integration?.lastCheckedAt && <small className="muted">Checked {new Date(integration.lastCheckedAt).toLocaleString()}</small>}
               {integration?.lastError && <small className="inline-error">{integration.lastError}</small>}
               {messages[provider.id] && <small className="inline-note">{messages[provider.id]}</small>}
+              {provider.id === 'notion' && (
+                <div className="notion-import">
+                  <input
+                    value={notionPage}
+                    onChange={(event) => setNotionPage(event.target.value)}
+                    placeholder="Notion page URL or id"
+                    autoComplete="off"
+                  />
+                  <button className="small-outline" disabled={busy === 'notion' || !notionPage.trim()} onClick={importNotionPage}>
+                    Import page
+                  </button>
+                </div>
+              )}
               <div className="inline-buttons">
                 {provider.fields.length > 0 && (
                   <button className="small-outline" onClick={() => setOpen(open === provider.id ? null : provider.id)}>

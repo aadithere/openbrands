@@ -206,7 +206,7 @@ export function ModuleModal({ module, mode, workspaceId, data, onClose, reload, 
             <>
               <div className="inline-buttons">
                 <button className="primary-button" disabled={busy} onClick={() => run(`Build a website for ${workspace.name} with a clear offer and contact section`)}>Build a website</button>
-                <button className="secondary-button" onClick={onOpenThemes}>Browse 50 themes</button>
+                <button className="secondary-button" onClick={onOpenThemes}>Customer site themes</button>
                 <button className="secondary-button" onClick={() => { onNavigate('projects'); onClose(); }}>Open Build workspace</button>
               </div>
               <div className="two-column-cards">
@@ -348,7 +348,7 @@ export function ModuleModal({ module, mode, workspaceId, data, onClose, reload, 
 
           {module.id === 'settings' && (
             <>
-              <div className="settings-row"><div><strong>Shared theme</strong><p>{workspace.theme_id}</p></div><button className="secondary-button" onClick={onOpenThemes}>Browse themes</button></div>
+              <div className="settings-row"><div><strong>Customer site theme</strong><p>{workspace.theme_id} · the app itself stays on the OpenBrands skin.</p></div><button className="secondary-button" onClick={onOpenThemes}>Browse themes</button></div>
               <div className="settings-row"><div><strong>Approval mode</strong><p>External actions require an exact approval.</p></div><span className="status-pill good">Enabled</span></div>
               <div className="settings-row"><div><strong>Automation</strong><p>{workspace.settings.automation_paused ? 'Paused — execution blocked.' : 'Running local work.'}</p></div><span className={`status-pill ${workspace.settings.automation_paused ? 'pending' : 'good'}`}>{workspace.settings.automation_paused ? 'Paused' : 'Active'}</span></div>
               <div className="settings-row"><div><strong>Model providers</strong><p>{data.summary.models.filter((model) => model.configured).length} configured</p></div><button className="secondary-button" onClick={() => { onNavigate('integrations'); onClose(); }}>Manage</button></div>

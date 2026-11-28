@@ -28,6 +28,7 @@ const envMap: Record<IntegrationProvider, () => Record<string, string>> = {
   nvidia: () => ({ apiKey: process.env.NVIDIA_API_KEY ?? process.env.NVIDIA_NIM_API_KEY ?? '' }),
   claude_code: () => ({ command: process.env.CLAUDE_CODE_BIN ?? detectCommand('claude') ?? '' }),
   codex: () => ({ command: process.env.CODEX_BIN ?? detectCommand('codex') ?? '' }),
+  notion: () => ({ token: process.env.NOTION_TOKEN ?? process.env.NOTION_API_KEY ?? '' }),
   ollama: () => ({ baseUrl: process.env.OLLAMA_BASE_URL ?? '' }),
   apollo: () => ({ apiKey: process.env.APOLLO_API_KEY ?? '' }),
   meta: () => ({

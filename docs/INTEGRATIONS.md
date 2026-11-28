@@ -14,6 +14,7 @@ This starter intentionally provides connector boundaries rather than pretending 
 | Ollama | Local inference | Local daemon on `127.0.0.1:11434` | **Verified live**: auto-detected, attached, real generation |
 | Claude Code CLI | Headless coding runs on your subscription | `claude` on PATH and signed in | Wired; detection + live probe verified, signed-out state reported |
 | Codex CLI | Headless coding runs | `codex` on PATH | Wired; not installed in this environment |
+| Notion | Import documents as Markdown artifacts | Internal integration token; the page shared with that integration | Wired (token required, unverified here) |
 | Playwright | Browser automation and user-flow tests | Local worker, isolated browser context | Workflow design only |
 | OWASP ZAP | Authorised web security test support | Written authorisation, exact scope, scan policy and security operator | Scope validator only |
 | FFmpeg | Local media transforms | Local FFmpeg installation | Planned |

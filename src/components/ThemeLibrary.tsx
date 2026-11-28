@@ -14,7 +14,7 @@ export function ThemeLibrary({ selected, onSelect, onClose }: Props) {
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="theme-modal" role="dialog" aria-modal="true" aria-labelledby="themes-title">
         <header className="modal-header">
-          <div><span className="eyebrow">SHARED DESIGN SYSTEM</span><h2 id="themes-title">Theme library <span className="count-pill">{themes.length} themes</span></h2><p>Use the same visual language across your website, content, documents and workspace.</p></div>
+          <div><span className="eyebrow">CUSTOMER SITE</span><h2 id="themes-title">Site themes <span className="count-pill">{themes.length} themes</span></h2><p>These themes style the websites and documents generated for your customers. The OpenBrands app itself always uses its own dark skin.</p></div>
           <button className="icon-button" onClick={onClose} aria-label="Close themes"><Icon name="X" /></button>
         </header>
         <div className="theme-toolbar"><div className="theme-search"><Icon name="Search" size={16}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search themes" /></div><div className="category-pills">{themeCategories.map((item) => <button key={item} onClick={() => setCategory(item)} className={category === item ? 'active' : ''}>{item}</button>)}</div></div>

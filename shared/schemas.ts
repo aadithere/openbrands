@@ -233,6 +233,7 @@ export const integrationProviderSchema = z.enum([
   'nvidia',
   'claude_code',
   'codex',
+  'notion',
   'apollo',
   'meta',
   'instagram',

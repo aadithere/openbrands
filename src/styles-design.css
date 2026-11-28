@@ -917,3 +917,37 @@ a:focus-visible {
   .data-table { font-size: 12px; }
   .data-table th { font-size: 10px; }
 }
+
+/* ---------- Minimal surface pass ---------- */
+
+/* The dashboard reads as one calm surface: hairline rules instead of cards. */
+.overview-card,
+.activity-card,
+.tasks-card,
+.page-panel {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ds-edge-soft);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.overview-card { padding: 22px 4px 4px; }
+.page-panel { margin-top: 20px; padding: 20px 4px 4px; }
+.card-heading h2 { font-weight: 560; letter-spacing: -.02em; }
+.metric-value { font-weight: 600; letter-spacing: -.03em; }
+
+/* Notion page import sits inside its integration card. */
+.notion-import { display: flex; gap: 8px; margin: 10px 0 4px; }
+.notion-import input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: var(--ds-pill);
+  border: 1px solid var(--ds-edge);
+  background: var(--ds-control);
+  color: var(--text);
+  font-size: 12px;
+}
+.notion-import .small-outline { flex: 0 0 auto; border-radius: var(--ds-pill); }

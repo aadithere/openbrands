@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowUpRight, ChevronDown, CircleHelp, Plus, Search, SlidersHorizontal, UserCircle2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowUpRight, ChevronDown, CircleHelp, Plus, SlidersHorizontal, UserCircle2 } from 'lucide-react';
 import { modules } from './data/modules';
-import { themes } from './data/themes';
 import { usePersistedState } from './hooks/usePersistedState';
 import { useWorkspaceData } from './hooks/useWorkspaceData';
 import { Icon } from './components/Icon';
@@ -32,30 +31,6 @@ const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'activity', label: 'Activity', icon: 'Activity' },
 ];
 
-function themeTone(canvas: string): 'dark' | 'light' {
-  const match = /^#([0-9a-f]{6})$/i.exec(canvas.trim());
-  if (!match) return 'dark';
-  const value = Number.parseInt(match[1], 16);
-  const luminance = (0.2126 * ((value >> 16) & 255) + 0.7152 * ((value >> 8) & 255) + 0.0722 * (value & 255)) / 255;
-  return luminance < 0.5 ? 'dark' : 'light';
-}
-
-function applyTheme(theme: ThemePreset) {
-  const root = document.documentElement;
-  root.dataset.tone = themeTone(theme.canvas);
-  root.style.setProperty('--canvas', theme.canvas);
-  root.style.setProperty('--panel', theme.panel);
-  root.style.setProperty('--panel-strong', theme.panelStrong);
-  root.style.setProperty('--text', theme.text);
-  root.style.setProperty('--muted', theme.muted);
-  root.style.setProperty('--border', theme.border);
-  root.style.setProperty('--accent', theme.accent);
-  root.style.setProperty('--accent-soft', theme.accentSoft);
-  root.style.setProperty('--radius', theme.radius);
-  root.style.setProperty('--app-font', `"${theme.font}", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`);
-  root.style.setProperty('--card-shadow', theme.shadow);
-}
-
 function timeLabel() {
   return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date());
 }
@@ -72,7 +47,8 @@ function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [chatOpen, setChatOpen] = useState(() => window.matchMedia('(min-width: 761px)').matches);
+  // The assistant stays closed until asked for, so the dock is never covered.
+  const [chatOpen, setChatOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [lastWorkflow, setLastWorkflow] = useState<Workflow | null>(null);
   const [notice, setNotice] = useState('');
@@ -80,11 +56,14 @@ function App() {
 
   const workspace = workspaces.find((item) => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
   const themeId = workspace?.theme_id ?? 'midnight';
-  const selectedTheme = useMemo(() => themes.find((theme) => theme.id === themeId) ?? themes[0], [themeId]);
   const { data, error: dataError, reload } = useWorkspaceData(workspace?.id ?? null);
   const mode = workspace?.mode ?? 'brand';
 
-  useEffect(() => { applyTheme(selectedTheme); }, [selectedTheme]);
+  // The app chrome always uses the OpenBrands design skin. Workspace themes are
+  // for the customer's site only, so they never restyle this interface.
+  useEffect(() => {
+    document.documentElement.dataset.tone = 'dark';
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -148,12 +127,11 @@ function App() {
   }
 
   async function chooseTheme(theme: ThemePreset) {
-    applyTheme(theme);
     if (!workspace) return;
     try {
       const response = await api.updateWorkspace(workspace.id, { themeId: theme.id });
       setWorkspaces((current) => current.map((item) => item.id === workspace.id ? response.workspace : item));
-      notify(`${theme.name} applied`);
+      notify(`${theme.name} set for the customer site`);
       await reload();
     } catch (error) {
       notify((error as Error).message, 'error');
@@ -269,8 +247,7 @@ function App() {
           </nav>
         </div>
         <div className="topbar-right">
-          <button className="icon-button" title="Theme library" onClick={() => setShowThemes(true)}><SlidersHorizontal size={18} /></button>
-          <button className="icon-button" title="Search" onClick={() => { setChatOpen(true); notify('Ask OpenBrands in the assistant panel'); }}><Search size={19} /></button>
+          <button className="icon-button" title="Customer site themes" onClick={() => setShowThemes(true)}><SlidersHorizontal size={18} /></button>
           <span className="top-divider" />
           <button className="icon-button" title="Notifications" onClick={() => setShowNotifications((open) => !open)}><Icon name="Bell" size={18} /></button>
           <button className={`connection-indicator ${dataError ? 'offline' : ''}`} title={dataError ? dataError : 'Local API connected'}><span /></button>

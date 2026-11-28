@@ -1,18 +1,19 @@
 :root {
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #f5f7ff;
-  background: #101421;
+  color: #ECEEF3;
+  background: #0f1421;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --canvas: #101421;
-  --panel: rgba(31, 38, 56, .78);
-  --panel-strong: rgba(27, 32, 47, .96);
-  --text: #f5f7ff;
-  --muted: #9ca7bd;
-  --border: rgba(206, 218, 255, .12);
-  --accent: #8ba9ff;
-  --accent-soft: rgba(139, 169, 255, .16);
-  --radius: 20px;
+  /* Fixed app skin (design.md). Workspace themes never override these. */
+  --canvas: #0f1421;
+  --panel: color-mix(in srgb, #191d27 65%, transparent);
+  --panel-strong: rgba(34, 42, 58, .95);
+  --text: #ECEEF3;
+  --muted: #B1B6C0;
+  --border: rgba(211, 226, 242, .15);
+  --accent: #8DB4F5;
+  --accent-soft: rgba(141, 180, 245, .16);
+  --radius: 24px;
   --app-font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --card-shadow: 0 22px 70px rgba(0,0,0,.28);
 }
