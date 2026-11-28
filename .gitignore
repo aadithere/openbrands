@@ -1,0 +1,17 @@
+node_modules/
+dist/
+release/
+desktop/dist/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.local
+.DS_Store
+*.log
+
+data/
+.cloud-attachments/
+.freebuff/
+.openbrands-browser/
+.openbrands-artifacts/

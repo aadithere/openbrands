@@ -1,0 +1,3 @@
+# Task prompt: Brand OS, content studio and publishing
+
+Implement brand profile, market/competitor research with evidence, identity/voice, theme-token export, website workflow, content calendar, asset library, creative generation adapters, FFmpeg deterministic tools, video QA rubric with timecoded findings and maximum two automated revisions by default. Implement official social connector interfaces and publishing queue. Never auto-publish by default; each external post requires owner approval. Track provider/cost/licence and show unconfigured connectors truthfully. Add tests using local fixtures and mocked provider contracts.

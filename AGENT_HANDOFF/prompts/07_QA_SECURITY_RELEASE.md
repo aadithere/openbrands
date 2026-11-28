@@ -1,0 +1,3 @@
+# Task prompt: QA, authorised security testing and release
+
+Build Playwright website user-flow QA separate from security assessment. Security tests require recorded written authorisation, exact host allowlist, exclusions, test window, methods and limits, revalidated before each request/redirect. Passive first; active only with explicit approval. Add test report artifacts, remediation advice and audit. Complete application security tests, RLS tests, worker revocation and approval bypass tests. Package Windows desktop/worker only when signing/installer prerequisites are available; otherwise document unverified release steps. Run all checks and create a truthful release report.

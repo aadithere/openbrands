@@ -1,0 +1,3 @@
+# Task prompt: AI model router and agent workforce
+
+Implement common Zod contracts for model providers, agents, tools, task plans, runs, artifacts and events. Add OpenAI, Anthropic and Gemini adapters plus optional Ollama. Add capability/cost/budget-aware routing. Implement Orchestrator, Researcher, Browser Operator, Designer, Developer and QA agents. Coding agents must run only in the project sandbox using detected CLI adapters and bounded execution. Add deterministic approval enforcement, token/cost accounting, retries, cancellation and structured run reports. Missing credentials must show setup-required, not fake success. Add mock contract tests and live tests only when explicit credentials are provided.
