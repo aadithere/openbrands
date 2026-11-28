@@ -28,6 +28,12 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Ensure native binaries
+        # npm's install-script policy can skip these postinstalls; the desktop
+        # build needs both binaries to exist.
+        run: |
+          node node_modules/esbuild/install.js
+          node node_modules/electron/install.js
       - name: Build installers
         env:
           # Unsigned builds: the release notes say so. Set signing secrets to change that.
