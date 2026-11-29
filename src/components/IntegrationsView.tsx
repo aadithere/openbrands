@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, FileText, KeyRound, RefreshCw, Search, Sparkles, Trash2, Zap } from 'lucide-react';
 import { api, type DashboardData, type Integration } from '../lib/api';
 import { StatusPill } from './StatusPill';
 
@@ -9,43 +10,335 @@ type Props = {
   notify: (message: string, tone?: 'info' | 'error') => void;
 };
 
-const PROVIDERS: Array<{ id: string; label: string; fields: Array<{ key: string; label: string; secret?: boolean; placeholder?: string }>; note: string }> = [
-  { id: 'openai', label: 'OpenAI', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'Text and vision models. Usage is billed by OpenAI.' },
-  { id: 'anthropic', label: 'Anthropic', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'Claude messages API.' },
-  { id: 'gemini', label: 'Google Gemini', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'Gemini generateContent API.' },
-  { id: 'ollama', label: 'Ollama (local)', fields: [{ key: 'baseUrl', label: 'Base URL', placeholder: 'http://127.0.0.1:11434' }], note: 'Runs on your machine; no API cost. Connected automatically when the daemon answers.' },
-  { id: 'openrouter', label: 'OpenRouter', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'One key for many hosted models, including free ones. Usage is billed by OpenRouter.' },
-  { id: 'nvidia', label: 'NVIDIA NIM', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'build.nvidia.com endpoint. Free credits first, then your NVIDIA account is billed.' },
-  { id: 'notion', label: 'Notion', fields: [{ key: 'token', label: 'Integration token', secret: true }], note: 'Imports documents as Markdown. Create an internal integration at notion.so/my-integrations, share the page with it, then paste the token here.' },
-  { id: 'claude_code', label: 'Claude Code', fields: [], note: 'Uses the Claude Code CLI already installed and signed in on this machine. Runs headless inside a sandbox.' },
-  { id: 'codex', label: 'Codex CLI', fields: [], note: 'Uses the Codex CLI already installed on this machine. Runs headless inside a sandbox.' },
-  { id: 'apollo', label: 'Apollo.io', fields: [{ key: 'apiKey', label: 'API key', secret: true }], note: 'Official API only. Search depends on your plan and credits.' },
-  { id: 'meta', label: 'Meta', fields: [{ key: 'appId', label: 'App ID' }, { key: 'appSecret', label: 'App secret', secret: true }, { key: 'accessToken', label: 'Access token', secret: true }], note: 'Needs app review and account permissions for publishing.' },
-  { id: 'instagram', label: 'Instagram', fields: [{ key: 'accessToken', label: 'Access token', secret: true }, { key: 'igUserId', label: 'IG user id' }], note: 'Professional account with content_publish permission.' },
-  { id: 'whatsapp', label: 'WhatsApp Business', fields: [{ key: 'accessToken', label: 'Access token', secret: true }, { key: 'phoneNumberId', label: 'Phone number id' }], note: 'Requires approved templates and documented opt-in.' },
-  { id: 'resend', label: 'Resend email', fields: [{ key: 'apiKey', label: 'API key', secret: true }, { key: 'from', label: 'Verified sender', placeholder: 'hello@yourdomain.com' }], note: 'Transactional sending with a verified domain.' },
-  { id: 'supabase', label: 'Supabase', fields: [{ key: 'url', label: 'Project URL' }, { key: 'serviceRoleKey', label: 'Service role key', secret: true }], note: 'Optional hosted data plane. The service role key stays server-side.' },
+type Field = { key: string; label: string; secret?: boolean; placeholder?: string };
+
+type Connector = {
+  id: string;
+  label: string;
+  group: 'Models' | 'Documents' | 'Local' | 'Other';
+  mark: string;
+  color: string;
+  capability: string;
+  about: string;
+  fields: Field[];
+  docs?: string;
+  docsLabel?: string;
+  testable?: boolean;
+  hint?: string;
+};
+
+const CONNECTORS: Connector[] = [
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    group: 'Models',
+    mark: 'AI',
+    color: '#8fd3b6',
+    capability: 'GPT models for planning, research and drafts',
+    about: 'Routes planning, research summaries and drafting to GPT models. OpenBrands calls the API directly with your key; usage is billed by OpenAI on your account.',
+    fields: [{ key: 'apiKey', label: 'API key', secret: true, placeholder: 'sk-…' }],
+    docs: 'https://platform.openai.com/api-keys',
+    docsLabel: 'Create a key',
+    testable: true,
+  },
+  {
+    id: 'anthropic',
+    label: 'Anthropic',
+    group: 'Models',
+    mark: 'AN',
+    color: '#e0c3a6',
+    capability: 'Claude models through the Messages API',
+    about: 'Uses the Claude Messages API for long-form reasoning, briefs and reviews. A saved key is verified with an authenticated models request before it is marked connected.',
+    fields: [{ key: 'apiKey', label: 'API key', secret: true, placeholder: 'sk-ant-…' }],
+    docs: 'https://console.anthropic.com/settings/keys',
+    docsLabel: 'Create a key',
+    testable: true,
+  },
+  {
+    id: 'gemini',
+    label: 'Google Gemini',
+    group: 'Models',
+    mark: 'GE',
+    color: '#a9c0f5',
+    capability: 'Gemini generateContent models',
+    about: 'Connects to the Gemini API for drafting and analysis. Keys are created in Google AI Studio and verified against the models endpoint.',
+    fields: [{ key: 'apiKey', label: 'API key', secret: true, placeholder: 'AIza…' }],
+    docs: 'https://aistudio.google.com/app/apikey',
+    docsLabel: 'Create a key',
+    testable: true,
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    group: 'Models',
+    mark: 'OR',
+    color: '#b9a6f0',
+    capability: 'One key for many hosted and free models',
+    about: 'OpenRouter fronts hundreds of models, including free tiers. OpenBrands uses its OpenAI-compatible endpoint, so the same routing works without per-provider keys.',
+    fields: [{ key: 'apiKey', label: 'API key', secret: true, placeholder: 'sk-or-…' }],
+    docs: 'https://openrouter.ai/keys',
+    docsLabel: 'Create a key',
+    testable: true,
+    hint: 'Paid calls stay blocked until a monthly budget cap is set in Settings → Models.',
+  },
+  {
+    id: 'nvidia',
+    label: 'NVIDIA NIM',
+    group: 'Models',
+    mark: 'NV',
+    color: '#a8e05f',
+    capability: 'Hosted NIM endpoints with free credits',
+    about: 'Calls build.nvidia.com NIM endpoints with an OpenAI-compatible request. NVIDIA issues free credits, then bills the account behind the key.',
+    fields: [{ key: 'apiKey', label: 'API key', secret: true, placeholder: 'nvapi-…' }],
+    docs: 'https://build.nvidia.com',
+    docsLabel: 'Get a key',
+    testable: true,
+  },
+  {
+    id: 'ollama',
+    label: 'Ollama',
+    group: 'Local',
+    mark: 'OL',
+    color: '#c8cdd6',
+    capability: 'Local models on this machine, no API cost',
+    about: 'Runs inference on your own hardware through the Ollama daemon. OpenBrands probes 127.0.0.1:11434 on startup and attaches the installed models automatically.',
+    fields: [{ key: 'baseUrl', label: 'Base URL', placeholder: 'http://127.0.0.1:11434' }],
+    docs: 'https://ollama.com/download',
+    docsLabel: 'Install Ollama',
+    testable: true,
+    hint: 'Only reachable while the Ollama app or service is running.',
+  },
+  {
+    id: 'notion',
+    label: 'Notion',
+    group: 'Documents',
+    mark: 'NO',
+    color: '#e9e4dc',
+    capability: 'Import pages as Markdown documents',
+    about: 'Pulls a shared Notion page and stores it as a Markdown artifact in this workspace, with the page URL and last-edited time attached. Reading only — nothing is written back to Notion.',
+    fields: [{ key: 'token', label: 'Internal integration token', secret: true, placeholder: 'ntn_… or secret_…' }],
+    docs: 'https://www.notion.so/my-integrations',
+    docsLabel: 'Create an integration',
+    hint: 'In Notion open the page → ••• → Connections and share it with your integration, otherwise the import returns 404.',
+  },
+  {
+    id: 'claude_code',
+    label: 'Claude Code',
+    group: 'Local',
+    mark: 'CC',
+    color: '#e5b79b',
+    capability: 'Coding runs on your Claude subscription',
+    about: 'Runs the Claude Code CLI already installed on this machine, headless, inside a workspace sandbox. No API key is stored: access comes from the subscription signed in on your terminal.',
+    fields: [],
+    testable: true,
+    hint: 'Detected on PATH. Sign in once with `claude` in a terminal, then check the connection here.',
+  },
+  {
+    id: 'codex',
+    label: 'Codex CLI',
+    group: 'Local',
+    mark: 'CX',
+    color: '#b3b8c2',
+    capability: 'Coding runs through the Codex CLI',
+    about: 'Runs the Codex CLI headless in a sandboxed project folder. Access comes from the login already present on your machine.',
+    fields: [],
+    testable: true,
+    hint: 'Install Codex and sign in, or set CODEX_BIN to its executable path.',
+  },
 ];
 
-function providerState(integration: Integration | undefined): string {
-  if (!integration) return 'not_configured';
+const PLANNED = 'Apollo, Meta, Instagram, WhatsApp, Resend and Supabase adapters are planned. They are not connectable yet, so they are not listed as integrations.';
+
+function integrationState(integration: Integration): string {
+  // A status row without usable credentials (for example after a workspace was
+  // recreated) must never be presented as a working connection.
+  if (!integration.configured) {
+    return integration.status === 'connected_verified' ? 'needs_credentials' : integration.status;
+  }
+  if (integration.status === 'not_configured' || integration.status === 'revoked') return 'connected_unverified';
   return integration.status;
 }
 
+const STATE_LABEL: Record<string, string> = {
+  connected_verified: 'Connected',
+  connected_unverified: 'Unverified',
+  needs_credentials: 'Needs credentials',
+  error: 'Error',
+  not_configured: 'Not connected',
+  revoked: 'Disconnected',
+};
+
+type TestOutcome = {
+  provider?: string;
+  model?: string;
+  text?: string;
+  usage?: { inputTokens: number; outputTokens: number };
+  costUsd?: number;
+  error?: string;
+};
+
 export function IntegrationsView({ data, workspaceId, reload, notify }: Props) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string>(() => {
+    const verified = data.integrations.find((item) => item.status === 'connected_verified' && CONNECTORS.some((c) => c.id === item.provider));
+    return verified?.provider ?? 'openai';
+  });
+  const [query, setQuery] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
+  const [results, setResults] = useState<Record<string, { state: string; message: string }>>({});
+  const [tests, setTests] = useState<Record<string, TestOutcome>>({});
   const [notionPage, setNotionPage] = useState('');
-  const [messages, setMessages] = useState<Record<string, string>>({});
+  const [imported, setImported] = useState<string | null>(null);
+  const [picked, setPicked] = useState(false);
 
-  async function importNotionPage() {
+  // Open on the provider that is actually working, once the data has loaded.
+  useEffect(() => {
+    if (picked || data.integrations.length === 0) return;
+    const working = data.integrations.find(
+      (item) => item.configured && item.status === 'connected_verified' && CONNECTORS.some((connector) => connector.id === item.provider),
+    );
+    if (working) setSelected(working.provider);
+    setPicked(true);
+  }, [data.integrations, picked]);
+
+  const integrationFor = (provider: string): Integration | undefined =>
+    data.integrations.find((item) => item.provider === provider);
+
+  /** A key present in the environment is configured but never assumed verified. */
+  const stateFor = (provider: string, fallback?: string): string => {
+    const override = results[provider]?.state;
+    if (override) return override;
+    if (fallback) return fallback;
+    const integration = integrationFor(provider);
+    return integration ? integrationState(integration) : 'not_configured';
+  };
+
+  /** Providers connected by env vars or an older build, with no adapter in this build. */
+  const extras = useMemo<Connector[]>(
+    () =>
+      data.integrations
+        .filter((item) => item.configured && !CONNECTORS.some((connector) => connector.id === item.provider))
+        .map((item) => ({
+          id: item.provider,
+          label: item.provider.replace(/(^|_)([a-z])/g, (_, __, letter: string) => ' ' + letter.toUpperCase()).trim(),
+          group: 'Other' as const,
+          mark: item.provider.slice(0, 2).toUpperCase(),
+          color: '#b3b8c2',
+          capability: 'Configured outside this build',
+          about: 'This connection was configured from an environment variable or an earlier version. It has no working adapter in this build, so it can be verified or removed, but it cannot be used for work yet.',
+          fields: [],
+        })),
+    [data.integrations],
+  );
+
+  const all = [...CONNECTORS, ...extras];
+  const connected = all.filter((connector) => integrationFor(connector.id)?.configured);
+  const available = all.filter((connector) => !integrationFor(connector.id)?.configured);
+  const matches = (connector: Connector) =>
+    `${connector.label} ${connector.capability}`.toLowerCase().includes(query.trim().toLowerCase());
+
+  const active = all.find((connector) => connector.id === selected) ?? CONNECTORS[0];
+  const activeIntegration = integrationFor(active.id);
+  const activeResult = results[active.id];
+  const activeState = stateFor(active.id, activeResult?.state);
+  const activeTest = tests[active.id];
+  const activeModel = data.summary.models.find((model) => model.provider === active.id);
+
+  async function save(provider: string, fields: Field[]) {
+    const credentials = Object.fromEntries(
+      fields.map((field) => [field.key, (values[`${provider}:${field.key}`] ?? '').trim()]).filter(([, value]) => value),
+    );
+    if (Object.keys(credentials).length === 0) {
+      notify('Enter at least one credential value', 'error');
+      return;
+    }
+    setBusy(`${provider}:save`);
+    try {
+      const result = await api.saveIntegration(workspaceId, { provider, credentials });
+      setResults((current) => ({ ...current, [provider]: result.integration }));
+      notify(
+        `${provider}: ${result.integration.state.replace(/_/g, ' ')}`,
+        result.integration.state === 'connected_verified' ? 'info' : 'error',
+      );
+      setValues((current) => {
+        const next = { ...current };
+        for (const field of fields) delete next[`${provider}:${field.key}`];
+        return next;
+      });
+      await reload();
+    } catch (error) {
+      notify((error as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function check(provider: string) {
+    setBusy(`${provider}:check`);
+    try {
+      const result = await api.checkIntegration(workspaceId, provider);
+      setResults((current) => ({ ...current, [provider]: result.integration }));
+      notify(
+        `${provider}: ${result.integration.state.replace(/_/g, ' ')}`,
+        result.integration.state === 'connected_verified' ? 'info' : 'error',
+      );
+      await reload();
+    } catch (error) {
+      notify((error as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function disconnect(provider: string) {
+    setBusy(`${provider}:disconnect`);
+    try {
+      await api.disconnectIntegration(workspaceId, provider);
+      setResults((current) => ({
+        ...current,
+        [provider]: { state: 'revoked', message: 'Credentials removed. This provider is no longer connected.' },
+      }));
+      await reload();
+    } catch (error) {
+      notify((error as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function test(provider: string) {
+    setBusy(`${provider}:test`);
+    setTests((current) => ({ ...current, [provider]: {} }));
+    try {
+      const { result } = await api.testModel(workspaceId, { provider });
+      setTests((current) => ({ ...current, [provider]: result }));
+      await reload();
+    } catch (error) {
+      setTests((current) => ({ ...current, [provider]: { error: (error as Error).message } }));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function scanLocal() {
+    setBusy('ollama:scan');
+    try {
+      const { scan } = await api.scanLocalRuntimes(workspaceId);
+      notify(scan.ollama.message, scan.connected ? 'info' : 'error');
+      await reload();
+    } catch (error) {
+      notify((error as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function importPage() {
     if (!notionPage.trim()) return;
-    setBusy('notion');
+    setBusy('notion:import');
     try {
       const result = await api.importNotionPage(workspaceId, notionPage.trim());
-      setMessages((current) => ({ ...current, notion: `Imported “${result.import.name}” as a Markdown artifact.` }));
+      setImported(result.import.name);
       setNotionPage('');
       notify(`Notion page imported: ${result.import.name}`);
       await reload();
@@ -56,154 +349,237 @@ export function IntegrationsView({ data, workspaceId, reload, notify }: Props) {
     }
   }
 
-  async function scanLocal() {
-    setScanning(true);
-    try {
-      const { scan } = await api.scanLocalRuntimes(workspaceId);
-      notify(scan.ollama.message, scan.connected ? 'info' : 'error');
-      await reload();
-    } catch (error) {
-      notify((error as Error).message, 'error');
-    } finally {
-      setScanning(false);
-    }
-  }
+  const row = (connector: Connector) => {
+    const state = stateFor(connector.id);
+    return (
+      <button
+        type="button"
+        key={connector.id}
+        className="connectors-row"
+        aria-current={connector.id === active.id}
+        onClick={() => {
+          setPicked(true);
+          setSelected(connector.id);
+        }}
+      >
+        <span className="connectors-mark" style={{ ['--mark' as string]: connector.color }}>
+          {connector.mark}
+        </span>
+        <span className="connectors-row-text">
+          <strong>{connector.label}</strong>
+          <small>{connector.capability}</small>
+        </span>
+        <span
+          className={`connectors-dot${state === 'connected_verified' ? ' on' : state === 'error' || state === 'needs_credentials' ? ' warn' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+    );
+  };
 
-  async function save(provider: string) {
-    const credentials = Object.fromEntries(Object.entries(values).filter(([, value]) => value.trim()));
-    if (Object.keys(credentials).length === 0) {
-      notify('Enter at least one credential value', 'error');
-      return;
-    }
-    setBusy(provider);
-    try {
-      const result = await api.saveIntegration(workspaceId, { provider, credentials });
-      setMessages((current) => ({ ...current, [provider]: result.integration.message }));
-      notify(`${provider}: ${result.integration.state.replace(/_/g, ' ')}`, result.integration.state === 'connected_verified' ? 'info' : 'error');
-      setValues({});
-      await reload();
-    } catch (error) {
-      notify((error as Error).message, 'error');
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function check(provider: string) {
-    setBusy(provider);
-    try {
-      const result = await api.checkIntegration(workspaceId, provider);
-      setMessages((current) => ({ ...current, [provider]: result.integration.message }));
-      notify(`${provider}: ${result.integration.state.replace(/_/g, ' ')}`, result.integration.state === 'connected_verified' ? 'info' : 'error');
-      await reload();
-    } catch (error) {
-      notify((error as Error).message, 'error');
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function disconnect(provider: string) {
-    setBusy(provider);
-    try {
-      await api.disconnectIntegration(workspaceId, provider);
-      setMessages((current) => ({ ...current, [provider]: 'Credentials removed. Provider is disconnected.' }));
-      await reload();
-    } catch (error) {
-      notify((error as Error).message, 'error');
-    } finally {
-      setBusy(null);
-    }
-  }
+  const verified = data.integrations.filter((item) => stateFor(item.provider) === 'connected_verified').length;
 
   return (
-    <section className="page-panel">
-      <header className="page-header">
+    <section className="page-panel connectors">
+      <header className="page-header connectors-header">
         <div>
           <span className="eyebrow">CONNECTIONS</span>
           <h1>Integrations</h1>
-          <p>A saved key is not a connection. Each provider must pass a real authenticated request before it is marked verified. Secrets are encrypted at rest and never sent to the browser.</p>
+          <p>
+            {verified === 0
+              ? 'Connect a model provider or a document source. Nothing is marked connected until a real request to the provider succeeds.'
+              : `${verified} connection${verified === 1 ? '' : 's'} verified with a live request. Keys stay encrypted on this machine and are never returned to the browser.`}
+          </p>
         </div>
-        <div className="header-stats">
-          <div><strong>{data.integrations.filter((item) => item.status === 'connected_verified').length}</strong><small>verified</small></div>
-          <div><strong>{data.integrations.filter((item) => item.configured && item.status !== 'connected_verified').length}</strong><small>needs verification</small></div>
-          <div><strong>{data.summary.models.filter((model) => model.configured).length}</strong><small>model providers</small></div>
+        <div className="connectors-header-actions">
+          <button className="small-outline" disabled={busy === 'ollama:scan'} onClick={scanLocal}>
+            <RefreshCw size={13} /> {busy === 'ollama:scan' ? 'Scanning…' : 'Scan local runtimes'}
+          </button>
         </div>
       </header>
 
-      <div className="model-budget">
-        {data.summary.models.map((model) => (
-          <span className="count-pill" key={model.provider}>
-            {model.provider}/{model.model} · {model.verified ? 'verified' : model.configured ? 'unverified' : 'not configured'}
-            {model.free ? ' · local' : ''}
-          </span>
-        ))}
-        <span className="count-pill">
-          Budget: {data.summary.models[0]?.budget.capSet ? `$${data.summary.usage.totalUsd.toFixed(4)} of $${data.summary.models[0].budget.capUsd.toFixed(2)} this month` : 'not set — paid calls blocked'}
-        </span>
-        <button className="small-outline" disabled={scanning} onClick={scanLocal}>
-          {scanning ? 'Scanning…' : 'Scan local runtimes'}
-        </button>
-      </div>
+      <div className="connectors-shell">
+        <aside className="connectors-rail">
+          <label className="connectors-search">
+            <Search size={14} />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search integrations" aria-label="Search integrations" />
+          </label>
 
-      <div className="integration-grid">
-        {PROVIDERS.map((provider) => {
-          const integration = data.integrations.find((item) => item.provider === provider.id);
-          const state = providerState(integration);
-          return (
-            <article className="integration-card" key={provider.id}>
-              <div className="agent-card-head">
-                <strong>{provider.label}</strong>
-                <StatusPill status={state} label={state.replace(/_/g, ' ')} />
-              </div>
-              <p className="muted small">{provider.note}</p>
-              {integration?.accountLabel && <small className="muted">Account: {integration.accountLabel}</small>}
-              {integration?.lastCheckedAt && <small className="muted">Checked {new Date(integration.lastCheckedAt).toLocaleString()}</small>}
-              {integration?.lastError && <small className="inline-error">{integration.lastError}</small>}
-              {messages[provider.id] && <small className="inline-note">{messages[provider.id]}</small>}
-              {provider.id === 'notion' && (
-                <div className="notion-import">
+          {connected.filter(matches).length > 0 && (
+            <div className="connectors-group">
+              <span className="connectors-group-label">Connected</span>
+              {connected.filter(matches).map(row)}
+            </div>
+          )}
+
+          <div className="connectors-group">
+            <span className="connectors-group-label">{connected.length > 0 ? 'Available' : 'Available integrations'}</span>
+            {available.filter(matches).map(row)}
+            {available.filter(matches).length === 0 && <p className="connectors-plan">No integrations match “{query}”.</p>}
+          </div>
+
+          <p className="connectors-plan">{PLANNED}</p>
+        </aside>
+
+        <section className="connectors-detail" aria-live="polite">
+          <div className="connectors-detail-head">
+            <span className="connectors-mark" style={{ ['--mark' as string]: active.color }}>
+              {active.mark}
+            </span>
+            <div>
+              <h2>{active.label}</h2>
+              <p>{active.capability}</p>
+            </div>
+            <StatusPill status={activeState} label={STATE_LABEL[activeState] ?? activeState.replace(/_/g, ' ')} />
+          </div>
+
+          <p className="connectors-about">{active.about}</p>
+
+          {(activeIntegration?.accountLabel || activeIntegration?.lastCheckedAt || (activeIntegration?.scopes.length ?? 0) > 0) && (
+            <div className="connectors-meta">
+              {activeIntegration?.accountLabel && (
+                <div>
+                  <span>Account</span>
+                  <strong>{activeIntegration.accountLabel}</strong>
+                </div>
+              )}
+              {activeIntegration?.lastCheckedAt && (
+                <div>
+                  <span>Last checked</span>
+                  <strong>{new Date(activeIntegration.lastCheckedAt).toLocaleString()}</strong>
+                </div>
+              )}
+              {(activeIntegration?.scopes.length ?? 0) > 0 && (
+                <div>
+                  <span>Permissions</span>
+                  <strong>{activeIntegration?.scopes.join(', ')}</strong>
+                </div>
+              )}
+              {activeModel && (activeModel.verified || activeIntegration?.configured) && (
+                <div>
+                  <span>Routing model</span>
+                  <strong>
+                    {activeModel.model} · {activeModel.verified ? 'verified' : 'not yet verified'}
+                  </strong>
+                </div>
+              )}
+            </div>
+          )}
+
+          {active.fields.length > 0 && (
+            <form
+              className="connectors-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save(active.id, active.fields);
+              }}
+            >
+              {active.fields.map((field) => (
+                <label key={field.key}>
+                  {field.label}
                   <input
-                    value={notionPage}
-                    onChange={(event) => setNotionPage(event.target.value)}
-                    placeholder="Notion page URL or id"
+                    type={field.secret ? 'password' : 'text'}
+                    value={values[`${active.id}:${field.key}`] ?? ''}
+                    placeholder={field.placeholder ?? (field.secret && activeIntegration?.configured ? 'Stored — enter a new value to replace it' : '')}
                     autoComplete="off"
+                    spellCheck={false}
+                    onChange={(event) => setValues({ ...values, [`${active.id}:${field.key}`]: event.target.value })}
                   />
-                  <button className="small-outline" disabled={busy === 'notion' || !notionPage.trim()} onClick={importNotionPage}>
-                    Import page
-                  </button>
-                </div>
-              )}
-              <div className="inline-buttons">
-                {provider.fields.length > 0 && (
-                  <button className="small-outline" onClick={() => setOpen(open === provider.id ? null : provider.id)}>
-                    {integration?.configured ? 'Update credentials' : 'Configure'}
-                  </button>
+                </label>
+              ))}
+              <div className="connectors-form-foot">
+                <button className="primary-button" type="submit" disabled={busy === `${active.id}:save`}>
+                  <KeyRound size={14} />{' '}
+                  {busy === `${active.id}:save`
+                    ? 'Verifying…'
+                    : activeIntegration?.configured
+                      ? 'Update and verify'
+                      : 'Save and verify'}
+                </button>
+                {active.docs && (
+                  <a className="text-button" href={active.docs} target="_blank" rel="noreferrer">
+                    {active.docsLabel ?? 'Provider docs'} <ArrowUpRight size={13} />
+                  </a>
                 )}
-                <button className="small-outline" disabled={busy === provider.id} onClick={() => check(provider.id)}>Check connection</button>
-                {integration?.configured && <button className="small-outline" disabled={busy === provider.id} onClick={() => disconnect(provider.id)}>Disconnect</button>}
               </div>
-              {open === provider.id && (
-                <div className="credential-form">
-                  {provider.fields.map((field) => (
-                    <label key={field.key}>
-                      {field.label}
-                      <input
-                        type={field.secret ? 'password' : 'text'}
-                        value={values[field.key] ?? ''}
-                        placeholder={field.placeholder ?? ''}
-                        autoComplete="off"
-                        onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}
-                      />
-                    </label>
-                  ))}
-                  <button className="primary-button" disabled={busy === provider.id} onClick={() => save(provider.id)}>Save and verify</button>
-                  <small className="muted">Values are encrypted with AES-256-GCM and never returned by the API.</small>
-                </div>
-              )}
-            </article>
-          );
-        })}
+            </form>
+          )}
+
+          {active.fields.length === 0 && active.docs && (
+            <a className="text-button" href={active.docs} target="_blank" rel="noreferrer">
+              {active.docsLabel ?? 'Provider docs'} <ArrowUpRight size={13} />
+            </a>
+          )}
+
+          <div className="connectors-actions">
+            <button className="small-outline" disabled={busy === `${active.id}:check`} onClick={() => check(active.id)}>
+              <RefreshCw size={13} /> {busy === `${active.id}:check` ? 'Checking…' : 'Check connection'}
+            </button>
+            {active.testable && (
+              <button className="small-outline" disabled={busy === `${active.id}:test`} onClick={() => test(active.id)}>
+                <Zap size={13} /> {busy === `${active.id}:test` ? 'Running…' : 'Send test prompt'}
+              </button>
+            )}
+            {activeIntegration?.configured && (
+              <button className="small-outline" disabled={busy === `${active.id}:disconnect`} onClick={() => disconnect(active.id)}>
+                <Trash2 size={13} /> Disconnect
+              </button>
+            )}
+          </div>
+
+          {activeTest?.error && <small className="inline-error">{activeTest.error}</small>}
+          {activeTest && !activeTest.error && activeTest.text !== undefined && (
+            <div className="connectors-answer">
+              <strong>
+                <Sparkles size={11} /> Live reply · {activeTest.provider}/{activeTest.model}
+              </strong>
+              <pre>{activeTest.text.trim() || '(the model returned no text for this prompt)'}</pre>
+              <small>
+                {activeTest.usage?.inputTokens ?? 0} in / {activeTest.usage?.outputTokens ?? 0} out tokens · $
+                {(activeTest.costUsd ?? 0).toFixed(4)}
+              </small>
+            </div>
+          )}
+
+          {active.hint && <p className="connectors-hint">{active.hint}</p>}
+          {activeResult?.message && <small className="inline-note">{activeResult.message}</small>}
+          {!activeResult && activeIntegration?.lastError && <small className="inline-error">{activeIntegration.lastError}</small>}
+
+          {active.id === 'notion' && (
+            <form
+              className="notion-import"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void importPage();
+              }}
+            >
+              <input
+                value={notionPage}
+                onChange={(event) => setNotionPage(event.target.value)}
+                placeholder="Paste a Notion page URL"
+                aria-label="Notion page URL"
+                autoComplete="off"
+              />
+              <button className="small-outline" type="submit" disabled={busy === 'notion:import' || !notionPage.trim()}>
+                <FileText size={13} /> {busy === 'notion:import' ? 'Importing…' : 'Import page'}
+              </button>
+            </form>
+          )}
+          {active.id === 'notion' && imported && (
+            <small className="inline-note">Imported “{imported}” into Artifacts. Open Library to read it.</small>
+          )}
+
+          {active.id === 'ollama' && activeModel?.verified && (
+            <p className="connectors-hint">
+              Local model in use: {activeModel.model}. {activeModel.free ? 'No API cost.' : ''}
+            </p>
+          )}
+
+          <p className="connectors-hint">
+            Credentials are encrypted with AES-256-GCM at rest. Saving a key triggers a real authenticated request; a failed check leaves the
+            provider unverified instead of pretending it works.
+          </p>
+        </section>
       </div>
     </section>
   );

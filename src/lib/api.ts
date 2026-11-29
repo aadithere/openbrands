@@ -293,6 +293,10 @@ export const api = {
   artifactContent: (id: string, artifactId: string) => request<{ name: string; content: string }>(`/workspaces/${id}/artifacts/${artifactId}`),
 
   integrations: (id: string) => request<{ items: Integration[]; models: ModelProvider[] }>(`/workspaces/${id}/integrations`),
+  testModel: (id: string, body: { provider?: string; prompt?: string } = {}) =>
+    post<{
+      result: { provider: string; model: string; text: string; usage: { inputTokens: number; outputTokens: number }; costUsd: number };
+    }>(`/workspaces/${id}/models/test`, body),
   saveIntegration: (id: string, body: { provider: string; accountLabel?: string; credentials: Record<string, string> }) =>
     post<{ integration: { state: string; message: string } }>(`/workspaces/${id}/integrations`, body),
   checkIntegration: (id: string, provider: string) =>

@@ -65,7 +65,7 @@ export function modelFor(provider: ModelProvider): string {
     case 'openrouter':
       return process.env.OPENROUTER_MODEL ?? 'openrouter/auto';
     case 'nvidia':
-      return process.env.NVIDIA_MODEL ?? 'meta/llama-3.1-70b-instruct';
+      return process.env.NVIDIA_MODEL ?? 'nvidia/nemotron-3.5-lightning-30b-a3b';
     case 'claude_code':
       return process.env.CLAUDE_CODE_MODEL ?? 'claude-code';
     case 'codex':
@@ -207,7 +207,7 @@ async function callGemini(req: ModelRequest, apiKey: string): Promise<ChatCall> 
 async function callOllama(req: ModelRequest, baseUrl: string): Promise<ChatCall> {
   const model = modelFor('ollama');
   const response = await httpJson<{
-    message?: { content?: string };
+    message?: { content?: string; thinking?: string };
     prompt_eval_count?: number;
     eval_count?: number;
   }>(`${baseUrl.replace(/\/+$/, '')}/api/chat`, {
@@ -216,6 +216,8 @@ async function callOllama(req: ModelRequest, baseUrl: string): Promise<ChatCall>
     body: JSON.stringify({
       model,
       stream: false,
+      // Reasoning models otherwise spend the whole token budget on hidden thinking.
+      think: false,
       ...(req.json ? { format: 'json' } : {}),
       messages: [
         ...(req.system ? [{ role: 'system', content: req.system }] : []),
@@ -226,8 +228,10 @@ async function callOllama(req: ModelRequest, baseUrl: string): Promise<ChatCall>
   }, 120_000);
   if (!response.ok) throw new HttpError(502, `Ollama request failed: ${response.error ?? response.status}`, 'model_error');
   const body = response.data!;
+  const content = (body.message?.content ?? '').trim();
   return {
-    text: body.message?.content ?? '',
+    // Older Ollama builds ignore `think`; fall back to the reasoning text.
+    text: content || (body.message?.thinking ?? '').trim(),
     inputTokens: body.prompt_eval_count ?? 0,
     outputTokens: body.eval_count ?? 0,
     model,

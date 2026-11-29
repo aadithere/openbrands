@@ -128,7 +128,7 @@ api.get('/workspaces', (req, res) => {
   res.json({ items: listWorkspacesForUser(user.id).map((row) => ({ ...row, settings: parseSettings(row.settings) })) });
 });
 
-api.post('/workspaces', (req, res) => {
+api.post('/workspaces', async (req, res) => {
   const user = requireUser(req);
   const input = workspaceCreateSchema.parse(req.body);
   const row = createWorkspace({
@@ -140,6 +140,13 @@ api.post('/workspaces', (req, res) => {
     website: input.website,
     themeId: input.themeId,
   });
+  // A local runtime that is already running should be usable in a new workspace
+  // right away; a missing daemon must never block creation.
+  try {
+    await connectLocalRuntimes(row.id);
+  } catch {
+    /* Local daemon unavailable: the workspace still gets created. */
+  }
   res.status(201).json({ workspace: { ...row, settings: parseSettings(row.settings) } });
 });
 
@@ -445,7 +452,9 @@ api.post('/workspaces/:workspaceId/models/test', async (req, res) => {
   const result = await routeModel({
     workspaceId,
     prompt,
-    maxTokens: 64,
+    // A connection test needs a few tokens, not a paragraph: large local models
+    // generate slowly and a long reply makes the check look hung.
+    maxTokens: 16,
     preferredProvider: typeof body.provider === 'string' ? (body.provider as ModelProvider) : undefined,
   });
   audit(workspaceId, { type: 'user', id: user.id }, 'model.test_call', 'model', result.provider, { model: result.model });
